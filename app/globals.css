@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+:root {
+  /* 默认加载中古魔法书配色方案 */
+  --theme-bg-start: hsla(145, 24%, 6%, 1);
+  --theme-bg-mid: hsla(38, 45%, 15%, 0.15);
+  --theme-bg-end: hsla(155, 30%, 10%, 0.12);
+  --theme-panel-bg: rgba(8, 14, 11, 0.85);
+  --theme-panel-border: rgba(217, 119, 6, 0.15);
+  --theme-glow: rgba(217, 119, 6, 0.18);
+  --theme-accent: #d97706;
+  --theme-text: #f4f1e6;
+  --theme-font: Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
+body {
+  background-color: var(--theme-bg-start);
+  color: var(--theme-text);
+  font-family: var(--theme-font);
+  overflow-x: hidden;
+  background-image: 
+    radial-gradient(at 0% 0%, var(--theme-bg-start) 0, transparent 50%), 
+    radial-gradient(at 50% 0%, var(--theme-bg-mid) 0, transparent 50%),
+    radial-gradient(at 100% 0%, var(--theme-bg-end) 0, transparent 50%);
+  background-attachment: fixed;
+  transition: background 0.8s ease, color 0.5s ease; /* 换肤时背景色平滑渐变过渡 */
+}
+
+/* 中古羊皮纸与古木绿磨砂质感 */
+.glass-panel {
+  background: var(--theme-panel-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--theme-panel-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  transition: all 0.5s ease;
+}
+
+.glass-card {
+  background: rgba(12, 20, 16, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+/* 魔法金光边框 */
+.glow-border {
+  transition: all 0.3s ease;
+}
+
+.glow-border:hover {
+  box-shadow: 0 0 25px var(--theme-glow);
+  border-color: var(--theme-panel-border);
+}
+
+/* 页面切换动画 */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* 魔法书插图慢速拉伸 */
+@keyframes kenBurns {
+  0% { transform: scale(1.01); }
+  50% { transform: scale(1.04); }
+  100% { transform: scale(1.01); }
+}
+
+.animate-ken-burns {
+  animation: kenBurns 25s ease-in-out infinite;
+}
+
+/* 隐藏滚动条 */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
