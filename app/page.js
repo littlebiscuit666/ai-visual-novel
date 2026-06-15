@@ -12,8 +12,79 @@ import {
   Settings,
   X,
   Sun,
-  Moon
+  Moon,
+  History,
+  Trash2
 } from "lucide-react";
+
+// Native IndexedDB Helpers for local storage
+const DB_NAME = "VisualNovelDB";
+const DB_VERSION = 1;
+const STORE_NAME = "stories";
+
+function initDB() {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined" || !window.indexedDB) {
+      reject(new Error("IndexedDB is not supported"));
+      return;
+    }
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: "id" });
+      }
+    };
+  });
+}
+
+function saveStory(id, title, story, images) {
+  return initDB().then((db) => {
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      const data = {
+        id,
+        title,
+        story,
+        images,
+        timestamp: Date.now()
+      };
+      const request = store.put(data);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  });
+}
+
+function getStories() {
+  return initDB().then((db) => {
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readonly");
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const sorted = request.result.sort((a, b) => b.timestamp - a.timestamp);
+        resolve(sorted);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  });
+}
+
+function deleteStory(id) {
+  return initDB().then((db) => {
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.delete(id);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  });
+}
 
 // 多语言静态翻译字典
 const TRANSLATIONS = {
@@ -57,7 +128,14 @@ const TRANSLATIONS = {
     storyError: "故事大纲生成失败",
     minimaxError: "生图失败，在墨水中迷失",
     storyEmptyError: "故事绘卷展开异常，未包含有效的剧本场景",
-    footerText: "AI 视觉小说生成器 &copy; 2026. 主题: "
+    footerText: "AI 视觉小说生成器 &copy; 2026. 主题: ",
+    // 历史馆字段
+    historyBtn: "历史馆",
+    historyTitle: "📜 历史创作馆",
+    emptyHistory: "您还没有创作过任何小说，快去首页构思一个吧！",
+    deleteBtn: "删除",
+    loadBtn: "载入此剧本",
+    historyTip: "💡 提示：所有历史故事和插画均保存在您本地的浏览器数据库（IndexedDB）中，清除浏览器缓存可能会导致数据丢失。"
   },
   en: {
     settingsBtn: "Settings",
@@ -99,7 +177,14 @@ const TRANSLATIONS = {
     storyError: "Failed to generate story script",
     minimaxError: "Illustration generation failed, lost in ink",
     storyEmptyError: "Story outline empty, no valid scenes generated",
-    footerText: "AI VISUAL NOVEL MAKER &copy; 2026. THEME: "
+    footerText: "AI VISUAL NOVEL MAKER &copy; 2026. THEME: ",
+    // 历史馆字段
+    historyBtn: "Archives",
+    historyTitle: "📜 History Archives",
+    emptyHistory: "You haven't created any novels yet. Go to the homepage and write one!",
+    deleteBtn: "Delete",
+    loadBtn: "Load Script",
+    historyTip: "💡 Note: All history stories and illustrations are saved in your local browser database (IndexedDB). Clearing browser cache may delete them."
   }
 };
 
@@ -259,11 +344,11 @@ const THEMES = {
     bgMid: "hsla(340, 30%, 15%, 0.2)",
     bgEnd: "hsla(15, 40%, 10%, 0.15)",
     panelBg: "rgba(11, 15, 25, 0.85)",
-    panelBorder: "rgba(244, 63, 94, 0.15)", // 晚霞玫瑰粉边框
+    panelBorder: "rgba(244, 63, 94, 0.15)",
     glowColor: "rgba(244, 63, 94, 0.25)",
-    accentColor: "#f43f5e", // 晚霞粉
+    accentColor: "#f43f5e",
     textColor: "#f8fafc",
-    buttonBg: "linear-gradient(to right, #e11d48, #f43f5e)", // 玫瑰红渐变
+    buttonBg: "linear-gradient(to right, #e11d48, #f43f5e)",
     presetsZH: {
       title: "晚霞暖金物语",
       subtitle: "记录这个夏天最温柔的落日，AI 提炼青春物语，MiniMax 晕染新海诚风格原画",
@@ -320,14 +405,14 @@ const THEMES = {
     name: "🎨 谷歌彩虹 · 白天 (Google Light)",
     font: "ui-sans-serif, system-ui, -apple-system, sans-serif",
     bgStart: "#ffffff",
-    bgMid: "rgba(66, 133, 244, 0.05)",  // 谷歌蓝光晕
-    bgEnd: "rgba(234, 67, 53, 0.04)",   // 谷歌红光晕
-    panelBg: "rgba(255, 255, 255, 0.85)", // 亮白磨砂
-    panelBorder: "rgba(66, 133, 244, 0.15)", // 谷歌蓝细边
+    bgMid: "rgba(66, 133, 244, 0.05)",
+    bgEnd: "rgba(234, 67, 53, 0.04)",
+    panelBg: "rgba(255, 255, 255, 0.85)",
+    panelBorder: "rgba(66, 133, 244, 0.15)",
     glowColor: "rgba(66, 133, 244, 0.25)",
-    accentColor: "#4285f4", // 谷歌经典蓝
-    textColor: "#1f2937",   // 灰色偏黑字
-    buttonBg: "linear-gradient(to right, #4285f4, #ea4335, #fbbc05, #34a853)", // 经典四色彩虹渐变
+    accentColor: "#4285f4",
+    textColor: "#1f2937",
+    buttonBg: "linear-gradient(to right, #4285f4, #ea4335, #fbbc05, #34a853)",
     presetsZH: {
       title: "谷歌创意彩虹工坊",
       subtitle: "以极简的设计碰撞无限的灵感，AI 倾听您的心声，MiniMax 自动晕染出斑斓的主题插画",
@@ -357,7 +442,7 @@ const THEMES = {
     panelBg: "rgba(20, 20, 23, 0.85)",
     panelBorder: "rgba(66, 133, 244, 0.2)",
     glowColor: "rgba(66, 133, 244, 0.3)",
-    accentColor: "#669df6", // 浅色谷歌蓝
+    accentColor: "#669df6",
     textColor: "#f1f3f4",
     buttonBg: "linear-gradient(to right, #4285f4, #ea4335, #fbbc05, #34a853)",
     presetsZH: {
@@ -417,6 +502,10 @@ export default function Home() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("api");
 
+  // 历史存档库状态
+  const [historyList, setHistoryList] = useState([]);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
   // 初始化从本地存储中加载状态
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -437,7 +526,6 @@ export default function Home() {
 
       // 3. 读取当前选中的主题
       const savedTheme = localStorage.getItem("active_theme") || "hogwarts";
-      // 容错：防止读取到旧的不存在的 themeId
       const targetTheme = THEMES[savedTheme] ? savedTheme : "hogwarts";
       setActiveTheme(targetTheme);
       setThemeInput(targetTheme);
@@ -462,6 +550,17 @@ export default function Home() {
       setButtonTextInput(activeConfig.buttonText);
       setLoadingInput(activeConfig.loadingStoryText);
       setStylePrefixInput(activeConfig.imageStylePrefix);
+
+      // 5. 从 IndexedDB 恢复上一次的故事并载入历史列表
+      getStories().then((list) => {
+        setHistoryList(list);
+        if (list.length > 0) {
+          setStory(list[0].story);
+          setImages(list[0].images);
+        }
+      }).catch((err) => {
+        console.error("加载 IndexedDB 失败:", err);
+      });
     }
   }, []);
 
@@ -471,7 +570,6 @@ export default function Home() {
     setLanguage(targetLang);
     localStorage.setItem("app_language", targetLang);
 
-    // 如果同步模板打开，则立即更新文案为目标语言对应的主题默认值
     if (syncPresets) {
       const targetThemePresets = targetLang === "en" ? THEMES[activeTheme].presetsEN : THEMES[activeTheme].presetsZH;
       setConfig(targetThemePresets);
@@ -495,7 +593,6 @@ export default function Home() {
       setThemeInput(pairedThemeId);
       localStorage.setItem("active_theme", pairedThemeId);
 
-      // 如果同步模板打开，同步白天/黑夜主题预设文案
       if (syncPresets) {
         const targetPresets = language === "en" ? THEMES[pairedThemeId].presetsEN : THEMES[pairedThemeId].presetsZH;
         setConfig(targetPresets);
@@ -631,6 +728,16 @@ export default function Home() {
         tempImages.push(imgData.image);
       }
 
+      // 成功生成后存入本地 IndexedDB
+      try {
+        const storyId = Date.now();
+        await saveStory(storyId, storyData.title, storyData, tempImages);
+        const updatedList = await getStories();
+        setHistoryList(updatedList);
+      } catch (dbErr) {
+        console.warn("写入本地 IndexedDB 失败，可能处于无痕模式:", dbErr);
+      }
+
       setStory(storyData);
       setImages(tempImages);
     } catch (err) {
@@ -695,6 +802,22 @@ export default function Home() {
         </div>
         
         <div className="flex items-center gap-2.5">
+          {/* 📜 历史馆按钮 */}
+          <button
+            onClick={() => {
+              setIsHistoryOpen(true);
+              getStories().then(setHistoryList).catch(console.error);
+            }}
+            style={{ 
+              color: activeThemeData.accentColor,
+              borderColor: activeThemeData.panelBorder
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-zinc-950/10 text-xs hover:text-white transition-all font-serif cursor-pointer glow-border select-none"
+          >
+            <History className="w-3.5 h-3.5 animate-pulse" />
+            {t.historyBtn}
+          </button>
+
           {/* 中英双语快捷切换 */}
           <button
             onClick={toggleLanguage}
@@ -718,7 +841,7 @@ export default function Home() {
             title={language === "zh" ? "切换白天/黑夜" : "Toggle Light/Dark Theme"}
           >
             {activeThemeData.mode === "dark" ? (
-              <Sun className="w-4 h-4 animate-pulse" />
+              <Sun className="w-4 h-4 animate-spin-slow" />
             ) : (
               <Moon className="w-4 h-4" />
             )}
@@ -1236,6 +1359,111 @@ export default function Home() {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. 历史创作馆 (Modal) */}
+      {isHistoryOpen && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in text-gray-200">
+          <div className="w-full max-w-lg glass-panel p-6 rounded-2xl border relative flex flex-col max-h-[85vh]">
+            <button 
+              onClick={() => setIsHistoryOpen(false)}
+              className="absolute top-4 right-4 text-zinc-500 hover:text-white transition-all cursor-pointer z-10"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            
+            <h3 
+              style={{ borderBottomColor: activeThemeData.panelBorder, color: activeThemeData.accentColor }}
+              className="text-lg font-bold mb-4 font-serif tracking-wide border-b pb-3 flex items-center gap-2"
+            >
+              <History className="w-5 h-5" />
+              {t.historyTitle}
+            </h3>
+
+            {/* 历史故事滚动列表 */}
+            <div className="flex-1 overflow-y-auto pr-1 space-y-4 scrollbar-none my-2">
+              {historyList.length === 0 ? (
+                <div className="text-center py-12 text-zinc-500 font-serif text-sm">
+                  {t.emptyHistory}
+                </div>
+              ) : (
+                historyList.map((item) => (
+                  <div 
+                    key={item.id}
+                    style={{ borderColor: activeThemeData.panelBorder + "30" }}
+                    className="p-3.5 rounded-xl border bg-zinc-950/20 hover:bg-zinc-950/40 transition-all flex flex-col gap-3 group"
+                  >
+                    {/* 头部：标题与删除 */}
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="flex flex-col">
+                        <span 
+                          style={{ color: activeThemeData.textColor }}
+                          className="font-bold text-sm font-serif leading-snug"
+                        >
+                          {item.title}
+                        </span>
+                        <span className="text-[10px] text-zinc-500 mt-1 font-sans">
+                          {new Date(item.timestamp).toLocaleString(language === "zh" ? "zh-CN" : "en-US")}
+                        </span>
+                      </div>
+                      <button
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          if (confirm(language === "zh" ? "确定要删除这条历史记录吗？" : "Are you sure you want to delete this story?")) {
+                            await deleteStory(item.id);
+                            const updatedList = await getStories();
+                            setHistoryList(updatedList);
+                            if (story && story.title === item.title) {
+                              resetAll();
+                            }
+                          }
+                        }}
+                        className="text-zinc-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-500/10 transition-all cursor-pointer"
+                        title={t.deleteBtn}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* 中部：原画缩略图 */}
+                    <div className="flex gap-2 overflow-x-auto py-1 scrollbar-none">
+                      {item.images && item.images.map((img, idx) => (
+                        <div key={idx} className="relative aspect-video w-20 rounded-md overflow-hidden border border-white/5 bg-zinc-900 flex-shrink-0 shadow-md">
+                          <img src={img} alt={`Scene ${idx+1}`} className="object-cover w-full h-full" />
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* 底部：一键载入阅读 */}
+                    <button
+                      onClick={() => {
+                        setStory(item.story);
+                        setImages(item.images);
+                        setCurrentScene(0);
+                        setIsHistoryOpen(false);
+                      }}
+                      style={{ 
+                        borderColor: activeThemeData.panelBorder,
+                        color: activeThemeData.textColor
+                      }}
+                      className="w-full py-1.5 rounded-lg border text-xs font-semibold text-center hover:bg-zinc-950/30 transition-all cursor-pointer font-serif"
+                    >
+                      {t.loadBtn}
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* 提示信息 */}
+            <div 
+              style={{ borderTopColor: activeThemeData.panelBorder }}
+              className="text-[10px] text-zinc-500 border-t pt-3 w-full font-serif mt-2 leading-relaxed"
+            >
+              {t.historyTip}
             </div>
           </div>
         </div>
